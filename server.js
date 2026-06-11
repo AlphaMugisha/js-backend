@@ -2,23 +2,27 @@ const express = require('express');
 const connectDB = require('./db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const cors = require('cors'); // Required once
 require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Middleware
+app.use(cors()); // Required once
+app.use(express.json());
+
+connectDB();
+
 // Models
 const Extinguisher = require('./models/Extinguisher');
 const User = require('./models/User');
-
-connectDB();
-app.use(express.json());
+const Inspection = require('./models/Inspection');
+const Maintenance = require('./models/Maintenance');
 
 // --- ROUTES ---
 
-app.get('/', (req, res) => res.send('Fire Extinguisher Management System API'));
-
-// Extinguisher Routes
+// 1. Extinguisher Management
 app.post('/api/extinguishers', async (req, res) => {
   try {
     const newExtinguisher = new Extinguisher(req.body);
@@ -34,13 +38,41 @@ app.get('/api/extinguishers', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// User Auth Routes
+app.get('/api/extinguishers/:id', async (req, res) => {
+  try {
+    const item = await Extinguisher.findById(req.params.id);
+    if (!item) return res.status(404).json({ message: "Not found" });
+    res.json(item);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.put('/api/extinguishers/:id', async (req, res) => {
+  try {
+    const updated = await Extinguisher.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    res.json(updated);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.delete('/api/extinguishers/:id', async (req, res) => {
+  try {
+    await Extinguisher.findByIdAndDelete(req.params.id);
+    res.json({ message: "Extinguisher removed" });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 2. User Auth
 app.post('/api/users/register', async (req, res) => {
   try {
-    const { firstName, lastName, email, password } = req.body;
+    const { firstName, lastName, email, password, role } = req.body;
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
-    const newUser = new User({ firstName, lastName, email, password: hashedPassword });
+    
+    const newUser = new User({ 
+        firstName, lastName, email, 
+        password: hashedPassword, 
+        role: role || 'User' 
+    });
+    
     await newUser.save();
     res.status(201).json({ message: "User registered successfully" });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -50,13 +82,34 @@ app.post('/api/users/login', async (req, res) => {
   try {
     const { email, password } = req.body;
     const user = await User.findOne({ email });
-    if (!user) return res.status(400).json({ message: "User not found" });
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ message: "Invalid credentials" });
-
+    if (!user || !(await bcrypt.compare(password, user.password))) 
+      return res.status(400).json({ message: "Invalid credentials" });
     const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '1h' });
     res.json({ token, role: user.role });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 3. Maintenance & Reporting
+app.post('/api/inspections', async (req, res) => {
+  try {
+    const newInspection = new Inspection(req.body);
+    await newInspection.save();
+    res.status(201).json({ message: "Inspection scheduled" });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/maintenance', async (req, res) => {
+  try {
+    const newLog = new Maintenance(req.body);
+    await newLog.save();
+    res.status(201).json({ message: "Maintenance logged" });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/reports/count', async (req, res) => {
+  try {
+    const count = await Extinguisher.countDocuments();
+    res.json({ totalExtinguishers: count });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
