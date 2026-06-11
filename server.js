@@ -2,14 +2,30 @@ const express = require('express');
 const connectDB = require('./db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const cors = require('cors'); // Required once
+const cors = require('cors');
 require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// --- CORRECTED CORS CONFIGURATION ---
+// Replace the URL below with your actual deployed Vercel URL
+const allowedOrigins = ['https://your-project-name.vercel.app']; 
+
+app.use(cors({
+  origin: function (origin, callback) {
+    // allow requests with no origin (like mobile apps or curl requests)
+    if (!origin || allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  credentials: true
+}));
+
 // Middleware
-app.use(cors()); // Required once
 app.use(express.json());
 
 connectDB();
