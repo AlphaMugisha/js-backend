@@ -56,7 +56,7 @@ const Register = () => {
           </form>
           
           <p className="mt-4 text-center text-sm">
-            <Link to="/login" className="text-red-600 hover:text-red-500">Already have an account? Sign in</Link>
+            <Link to="/login" className="text-red-600 hover:text-red-500">Already have an account ? Sign in</Link>
           </p>
         </div>
       </div>
